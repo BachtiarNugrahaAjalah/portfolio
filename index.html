@@ -11,17 +11,22 @@
     <title>Bachtiar Nugraha &middot; Software Developer &amp; Computer Science Student</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%2309090b'/><text x='16' y='21' font-family='sans-serif' font-size='13' font-weight='bold' fill='%23fafafa' text-anchor='middle'>BN</text></svg>">
     
-    <!-- Google Fonts Preconnect & Futuristic Sans-Serif (Space Grotesk + JetBrains Mono) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font utama dimuat lebih awal dari folder sendiri -->
+    <link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
     
+    <!-- Pasang tema sebelum halaman digambar agar mode terang tidak berkedip gelap -->
+    <script>
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('theme'); } catch (_) {}
+        var light = saved ? saved === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+        if (light) document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
-    <!-- Ambient Futuristic Canvas Background Animation -->
-    <canvas id="bg-canvas" aria-hidden="true"></canvas>
-
     <a class="skip-link" href="#konten">Lewati ke konten utama</a>
 
     <!-- Minimalist Monochrome Header with Neon Scan Beam -->
@@ -43,6 +48,38 @@
         </nav>
 
         <div class="header-controls">
+          <!-- Tombol CV di header (Placeholder Berstatus Segera Hadir) -->
+          <div class="floating-cv-container" id="floating-cv-container">
+            <div class="floating-cv-toast" id="floating-cv-toast" role="status" aria-live="polite">
+              <span class="toast-indicator" aria-hidden="true">&bull;</span>
+              <span class="toast-text" id="floating-cv-toast-text">Dokumen CV sedang dalam penyusunan akhir. Segera hadir!</span>
+            </div>
+
+            <button
+              type="button"
+              id="floating-cv-btn"
+              class="floating-cv-btn"
+              aria-label="Unduh CV Bachtiar Nugraha (Format PDF, Segera Hadir)"
+              aria-haspopup="true"
+              aria-expanded="false"
+            >
+
+              <span class="cv-btn-icon-wrapper" aria-hidden="true">
+                <svg class="cv-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="12" y1="18" x2="12" y2="12"></line>
+                  <polyline points="9 15 12 18 15 15"></polyline>
+                </svg>
+              </span>
+
+              <span class="cv-btn-content">
+                <span class="cv-btn-title">CV.PDF</span>
+                <span class="cv-btn-status" id="cv-btn-status">[ SEGERA ]</span>
+              </span>
+            </button>
+          </div>
+
           <!-- Theme Toggle (Dark / Light Monochrome) -->
           <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Ganti mode tampilan">
             <svg id="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -86,6 +123,8 @@
     <main id="konten" class="main-content">
       <!-- Hero Section (Wide Two-Column HUD & Telemetry) -->
       <section class="hero-section page-container" id="profil" aria-labelledby="hero-name">
+        <!-- Lantai perspektif khusus hero -->
+        <canvas id="bg-canvas" aria-hidden="true"></canvas>
         <div class="hero-grid">
           <div class="hero-content">
             <div class="hero-status-pill">
@@ -93,10 +132,10 @@
                 <span class="status-ping"></span>
                 <span class="status-dot"></span>
               </span>
-              <span class="scramble-hover">STATUS // TERSEDIA</span>
+              <span class="scramble-hover">STATUS // ONLINE</span>
             </div>
 
-            <h1 class="hero-title" id="hero-name">Bachtiar Nugraha</h1>
+            <h1 class="hero-title" id="hero-name"><span>Bachtiar</span> <span>Nugraha</span></h1>
 
             <!-- Subtitle with Typewriter Animation -->
             <div class="hero-typewriter" aria-live="polite">
@@ -162,32 +201,32 @@
                   </div>
                   <div class="hud-spec-row">
                     <span class="hud-spec-key">DEPT //</span>
+                    <span class="hud-spec-val">Computer Science</span>
+                  </div>
+                  <div class="hud-spec-row">
+                    <span class="hud-spec-key">STUDI //</span>
                     <span class="hud-spec-val">S1 Ilmu Komputer ('24)</span>
                   </div>
                   <div class="hud-spec-row">
                     <span class="hud-spec-key">GPA //</span>
                     <span class="hud-spec-val">3.91 / 4.00</span>
                   </div>
-                  <div class="hud-spec-row">
-                    <span class="hud-spec-key">ROLE //</span>
-                    <span class="hud-spec-val">Asisten Dosen Praktikum</span>
-                  </div>
                 </div>
 
                 <!-- Greeting Panel: Menimpa informasi spesifikasi tepat di bawah foto saat dihover -->
                 <div class="hud-greeting-panel" aria-live="polite">
                   <div class="greeting-panel-header">
-                    <span class="greeting-panel-badge">// INCOMING MESSAGE //</span>
+                    <span class="greeting-panel-badge">// GREETING MESSAGE //</span>
                     <span class="greeting-panel-status">
                       <span class="greeting-status-dot" aria-hidden="true"></span>
                       <span>ONLINE</span>
                     </span>
                   </div>
                   <p class="greeting-panel-text" id="hud-greeting-text">
-                    Halo! Senang Anda mampir ke portfolio saya. Semoga harimu menyenangkan dan mari terhubung untuk berkolaborasi.
+                    Halo! Senang Anda mampir ke portfolio saya. Semoga harimu menyenangkan dan mari terhubung untuk berkomunikasi ataupun berkolaborasi.
                   </p>
                   <div class="greeting-panel-footer">
-                    <span>BACHTIAR NUGRAHA &middot; UNILA</span>
+                    <span>BACHTIAR NUGRAHA &middot; GREETING</span>
                   </div>
                 </div>
               </div>
@@ -201,8 +240,7 @@
 
       <!-- Section: Tentang (About) -->
       <section class="content-section section-alt page-container" id="tentang" aria-labelledby="tentang-label">
-        <span class="section-label scramble-hover" id="tentang-label">// TENTANG</span>
-        <h2 class="section-heading">Latar Belakang</h2>
+        <h2 class="section-heading" id="tentang-label">Latar Belakang</h2>
         <p class="section-text typewrite-on-scroll">
           Berawal dari olimpiade informatika di bangku SMA, saya mendalami ilmu komputasi di Universitas Lampung dengan fokus pada rekayasa perangkat lunak, analisis algoritma, dan kecerdasan buatan, serta aktif sebagai asisten dosen praktikum.
         </p>
@@ -213,60 +251,23 @@
 
       <!-- Section: Tech Stack (Wide 2-Column Grid with Hover Transforms) -->
       <section class="content-section page-container" id="tech" aria-labelledby="tech-label">
-        <span class="section-label scramble-hover" id="tech-label">// TECH STACK</span>
-        <h2 class="section-heading">Tech Stack</h2>
+        <h2 class="section-heading" id="tech-label">Tech Stack</h2>
         <p class="section-text typewrite-on-scroll">
           Bahasa pemrograman, teknologi web, dan perkakas komputasi yang saya gunakan dalam pengembangan perangkat lunak.
         </p>
 
-        <div class="tech-groups-grid">
-          <!-- Group 1: Languages -->
-          <div class="tech-group-item">
-            <span class="tech-group-title">// Bahasa Pemrograman</span>
-            <div class="tech-badges-list">
-              <span class="tech-badge">Python</span>
-              <span class="tech-badge">C / C++</span>
-              <span class="tech-badge">JavaScript</span>
-              <span class="tech-badge">PHP</span>
-              <span class="tech-badge">SQL</span>
-            </div>
-          </div>
+        <div class="tech-map" id="tech-map">
+        <div class="tech-groups-grid" id="tech-groups">
+          <!-- Diisi main.js dari data/tech.json -->
+        </div>
 
-          <!-- Group 2: Web & Frontend -->
-          <div class="tech-group-item">
-            <span class="tech-group-title">// Web &amp; Antarmuka</span>
-            <div class="tech-badges-list">
-              <span class="tech-badge">HTML5 Semantic</span>
-              <span class="tech-badge">Modern CSS3</span>
-              <span class="tech-badge">Responsive Design</span>
-              <span class="tech-badge">RESTful API</span>
-              <span class="tech-badge">DOM &amp; Web APIs</span>
-            </div>
+          <!-- Diisi main.js dari data/projects.json; tersembunyi bila data gagal dimuat -->
+          <div class="tech-projects" id="tech-projects" hidden>
+            <h3 class="tech-projects-title">Dipakai di proyek</h3>
+            <ul class="tech-projects-list" id="tech-projects-list"></ul>
+            <p class="tech-projects-hint">Sorot atau ketuk teknologi bertanda kotak untuk melihat proyeknya.</p>
           </div>
-
-          <!-- Group 3: Tools & Workflow -->
-          <div class="tech-group-item">
-            <span class="tech-group-title">// Alat &amp; Lingkungan</span>
-            <div class="tech-badges-list">
-              <span class="tech-badge">Git</span>
-              <span class="tech-badge">GitHub</span>
-              <span class="tech-badge">VS Code</span>
-              <span class="tech-badge">Linux / WSL</span>
-              <span class="tech-badge">Postman</span>
-            </div>
-          </div>
-
-          <!-- Group 4: Core Specialization -->
-          <div class="tech-group-item">
-            <span class="tech-group-title">// Bidang Fokus</span>
-            <div class="tech-badges-list">
-              <span class="tech-badge">Algoritma &amp; Struktur Data</span>
-              <span class="tech-badge">Problem Solving</span>
-              <span class="tech-badge">Machine Learning</span>
-              <span class="tech-badge">UI/UX Design</span>
-              <span class="tech-badge">Video Editing</span>
-            </div>
-          </div>
+          <svg class="tech-links" id="tech-links" aria-hidden="true"></svg>
         </div>
       </section>
 
@@ -275,8 +276,7 @@
 
       <!-- Section: Proyek Pilihan (Expansive List with Hover Transforms) -->
       <section class="content-section section-alt page-container" id="proyek" aria-labelledby="proyek-label">
-        <span class="section-label scramble-hover" id="proyek-label">// PROYEK</span>
-        <h2 class="section-heading">Proyek Pilihan</h2>
+        <h2 class="section-heading" id="proyek-label">Proyek Pilihan</h2>
 
         <!-- GitHub API Live Telemetry Indicator -->
         <div class="project-sync-status" id="project-sync-status">
@@ -285,7 +285,7 @@
             <span class="sync-dot"></span>
           </span>
           <span class="sync-status-text" id="github-sync-label">
-            GITHUB // PINNED REPOS &middot; 4 REPOSITORI &middot; 0 BINTANG
+            GITHUB // PINNED REPOS
           </span>
         </div>
 
@@ -299,8 +299,7 @@
 
       <!-- Section: Galeri Desain Grafis -->
       <section class="content-section page-container" id="galeri" aria-labelledby="galeri-label">
-        <span class="section-label scramble-hover" id="galeri-label">// GALERI</span>
-        <h2 class="section-heading">Desain Grafis</h2>
+        <h2 class="section-heading" id="galeri-label">Desain Grafis</h2>
         <p class="section-text typewrite-on-scroll">
           Eksplorasi antarmuka pengguna (UI/UX), sistem desain, dan aset grafis digital format WebP.
         </p>
@@ -327,13 +326,12 @@
 
       <!-- Section: Pengalaman & Pendidikan (Side-by-Side Wide Grid with Hover Transforms) -->
       <section class="content-section section-alt page-container" id="pengalaman-pendidikan" aria-labelledby="rekam-label">
-        <span class="section-label scramble-hover" id="rekam-label">// REKAM</span>
-        <h2 class="section-heading">Pengalaman &amp; Pendidikan</h2>
+        <h2 class="section-heading" id="rekam-label">Pengalaman &amp; Pendidikan</h2>
 
         <div class="dual-stream-grid">
           <!-- Experience Column: diisi oleh JS dari data/resume.json -->
           <div>
-            <h3 class="stream-column-heading">// Pengalaman</h3>
+            <h3 class="stream-column-heading">Pengalaman</h3>
             <div class="resume-list" id="resume-experience-list" aria-live="polite" aria-label="Daftar pengalaman">
               <!-- konten dimuat via JS -->
             </div>
@@ -341,7 +339,7 @@
 
           <!-- Education Column: diisi oleh JS dari data/resume.json -->
           <div>
-            <h3 class="stream-column-heading">// Pendidikan</h3>
+            <h3 class="stream-column-heading">Pendidikan</h3>
             <div class="resume-list" id="resume-education-list" aria-live="polite" aria-label="Daftar pendidikan">
               <!-- konten dimuat via JS -->
             </div>
@@ -354,8 +352,7 @@
 
       <!-- Section: Kontak -->
       <section class="content-section contact-section page-container" id="kontak" aria-labelledby="kontak-label">
-        <span class="section-label scramble-hover" id="kontak-label">// KONTAK</span>
-        <h2 class="section-heading">Kontak</h2>
+        <h2 class="section-heading" id="kontak-label">Kontak</h2>
         <p class="section-text typewrite-on-scroll">
           Terbuka untuk kolaborasi riset, rekayasa perangkat lunak, maupun diskusi seputar teknologi dan komputasi.
         </p>
@@ -390,31 +387,31 @@
         <nav class="telemetry-nodes" aria-label="Navigasi cepat section">
           <a href="#profil" class="telemetry-node active" data-section="profil" aria-label="Navigasi ke Profil">
             <span class="node-tick" aria-hidden="true">&middot;</span>
-            <span class="node-tag">01 // PROFIL</span>
+            <span class="node-tag">Profil</span>
           </a>
           <a href="#tentang" class="telemetry-node" data-section="tentang" aria-label="Navigasi ke Tentang">
             <span class="node-tick" aria-hidden="true">&middot;</span>
-            <span class="node-tag">02 // TENTANG</span>
+            <span class="node-tag">Tentang</span>
           </a>
           <a href="#tech" class="telemetry-node" data-section="tech" aria-label="Navigasi ke Tech Stack">
             <span class="node-tick" aria-hidden="true">&middot;</span>
-            <span class="node-tag">03 // TECH</span>
+            <span class="node-tag">Tech</span>
           </a>
           <a href="#proyek" class="telemetry-node" data-section="proyek" aria-label="Navigasi ke Proyek">
             <span class="node-tick" aria-hidden="true">&middot;</span>
-            <span class="node-tag">04 // PROYEK</span>
+            <span class="node-tag">Proyek</span>
           </a>
           <a href="#galeri" class="telemetry-node" data-section="galeri" aria-label="Navigasi ke Galeri">
             <span class="node-tick" aria-hidden="true">&middot;</span>
-            <span class="node-tag">05 // GALERI</span>
+            <span class="node-tag">Galeri</span>
           </a>
           <a href="#pengalaman-pendidikan" class="telemetry-node" data-section="pengalaman-pendidikan" aria-label="Navigasi ke Riwayat">
             <span class="node-tick" aria-hidden="true">&middot;</span>
-            <span class="node-tag">06 // REKAM</span>
+            <span class="node-tag">Rekam</span>
           </a>
           <a href="#kontak" class="telemetry-node" data-section="kontak" aria-label="Navigasi ke Kontak">
             <span class="node-tick" aria-hidden="true">&middot;</span>
-            <span class="node-tag">07 // KONTAK</span>
+            <span class="node-tag">Kontak</span>
           </a>
         </nav>
       </div>
@@ -424,40 +421,6 @@
         <span class="readout-val" id="telemetry-readout-val">000%</span>
       </div>
     </aside>
-
-    <!-- Floating HUD CV Download Button (Placeholder Berstatus Segera Hadir) -->
-    <div class="floating-cv-container" id="floating-cv-container">
-      <div class="floating-cv-toast" id="floating-cv-toast" role="status" aria-live="polite">
-        <span class="toast-indicator" aria-hidden="true">&bull;</span>
-        <span class="toast-text" id="floating-cv-toast-text">Dokumen CV sedang dalam penyusunan akhir. Segera hadir!</span>
-      </div>
-
-      <button
-        type="button"
-        id="floating-cv-btn"
-        class="floating-cv-btn"
-        aria-label="Unduh CV Bachtiar Nugraha (Format PDF, Segera Hadir)"
-        aria-haspopup="true"
-        aria-expanded="false"
-      >
-        <span class="cv-btn-corner cv-corner-tl" aria-hidden="true">+</span>
-        <span class="cv-btn-corner cv-corner-br" aria-hidden="true">+</span>
-
-        <span class="cv-btn-icon-wrapper" aria-hidden="true">
-          <svg class="cv-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="12" y1="18" x2="12" y2="12"></line>
-            <polyline points="9 15 12 18 15 15"></polyline>
-          </svg>
-        </span>
-
-        <span class="cv-btn-content">
-          <span class="cv-btn-title">CV.PDF</span>
-          <span class="cv-btn-status" id="cv-btn-status">[ SEGERA ]</span>
-        </span>
-      </button>
-    </div>
 
     <!-- Modal Lightbox Preview Gambar Galeri (Aksesibel & Monokrom) -->
     <div class="gallery-lightbox" id="gallery-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau detail karya desain" hidden>

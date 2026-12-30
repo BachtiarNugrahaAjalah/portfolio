@@ -1,0 +1,46 @@
+{
+  "grup": [
+    {
+      "judul": "Bahasa Pemrograman",
+      "item": [
+        "Python",
+        { "nama": "C / C++", "tag": "C++" },
+        "JavaScript",
+        "PHP",
+        "SQL",
+        "Java",
+        "Kotlin"
+      ]
+    },
+    {
+      "judul": "Web & Antarmuka",
+      "item": [
+        { "nama": "HTML5 Semantic", "tag": "HTML5" },
+        { "nama": "Modern CSS3", "tag": "CSS3" },
+        "Responsive Design",
+        "RESTful API",
+        "DOM & Web APIs"
+      ]
+    },
+    {
+      "judul": "Alat & Lingkungan",
+      "item": [
+        "Git",
+        "GitHub",
+        "VS Code",
+        "Linux / WSL",
+        "Postman"
+      ]
+    },
+    {
+      "judul": "Bidang Fokus",
+      "item": [
+        { "nama": "Algoritma & Struktur Data", "tag": "Algoritma Pemrograman" },
+        "Problem Solving",
+        "Machine Learning",
+        "UI/UX Design",
+        "Video Editing"
+      ]
+    }
+  ]
+}

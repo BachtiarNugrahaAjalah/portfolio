@@ -1,5 +1,5 @@
 // main.js - Skrip Interaktif Portfolio Bachtiar Nugraha
-// Fitur: Monochrome Pure Theme Toggle, Calm Grid-Aligned Canvas,
+// Fitur: Monochrome Pure Theme Toggle, Lantai Perspektif, Potret Partikel,
 //        Scroll Reveal "Tersusun dari Acak" (Scattered Assembly & Cipher Decode),
 //        Protected Hover Scramble (Icon-Preserving), Typewriter, dan Copy Utility.
 
@@ -21,176 +21,143 @@
   // Himpunan glif ASCII murni tanpa karakter em-dash (mematuhi R-02 & anti-jitter)
   const GLYPHS = 'ABCDEFGHJKLMNOPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789!<>_[]{}*^?#';
 
+  function onResize(el, callback) {
+    if (!('ResizeObserver' in window)) {
+      window.addEventListener('resize', callback, { passive: true });
+      return;
+    }
+    let timer = null;
+    new ResizeObserver(function () {
+      clearTimeout(timer);
+      timer = setTimeout(callback, 120);
+    }).observe(el);
+  }
+
+  function onVisible(el, callback) {
+    if (!('IntersectionObserver' in window)) return;
+    new IntersectionObserver(function (entries) {
+      callback(entries[entries.length - 1].isIntersecting);
+    }).observe(el);
+  }
+
   // ==========================================================================
-  // 0. Calm Grid-Aligned Canvas Background (Pure Monochrome)
-  //    Partikel bergerak strictly sepanjang garis grid 32x32 dengan kecepatan
-  //    tenang dan halus (ambient), tanpa aksen ungu.
+  // 0. Lantai Perspektif: grid yang membentang ke cakrawala, khusus hero.
+  //    Maju pelan saat animasi aktif dan mengikuti scroll. Saat dijeda atau
+  //    reduced motion, lantai tetap tampil sebagai gambar diam.
   // ==========================================================================
-  function createNeonBackground() {
+  function createPerspectiveFloor() {
     const canvas = document.getElementById('bg-canvas');
     const ctx = canvas && canvas.getContext('2d');
+    const hero = canvas && canvas.parentElement;
     if (!canvas || !ctx) return null;
 
-    const GRID = 32;             // Sesuai dengan ukuran CSS grid 32px
-    const PARTICLE_COUNT = 12;
-    // Kecepatan tenang dan halus (px per ms): ~0.02 - 0.055
-    const SPEED_MIN = 0.1;
-    const SPEED_MAX = 0.2;
-    const TRAIL_MAX = 90;
-    const FPS_CAP = 2000;
+    const HORIZON = 0.56;
+    const DEPTH = 20;
+    const LANES = 34;
+    const DRIFT = 0.00022;        // baris grid per ms
+    const SCROLL_DRIFT = 0.0022;  // baris grid per px scroll
+    const PULSE_COUNT = 7;
 
     let W = 0;
     let H = 0;
-    let frameId = null;
+    let cell = 0;
+    let offset = 0;
+    let lastScroll = window.scrollY;
     let lastTime = 0;
-    let particles = [];
-    let baseColor = '#fafafa';
+    let frameId = null;
+    let rgb = '250, 250, 250';
+    let onScreen = true;
+    const pulses = [];
 
-    function snap(v) {
-      return Math.round(v / GRID) * GRID;
-    }
-
-    function updateColor() {
-      const isDark = root.getAttribute('data-theme') !== 'light';
-      baseColor = isDark ? '#fafafa' : '#09090b';
-    }
-
-    function makeParticle(isFirst) {
-      const cols = Math.floor(W / GRID);
-      const rows = Math.floor(H / GRID);
-      if (cols < 1 || rows < 1) return null;
-
-      const horizontal = Math.random() < 0.5;
-      let gx, gy, dx, dy;
-
-      if (horizontal) {
-        gx = isFirst ? Math.floor(Math.random() * cols) : (Math.random() < 0.5 ? 0 : cols);
-        gy = Math.floor(Math.random() * (rows + 1));
-        dx = gx === 0 ? 1 : -1;
-        dy = 0;
-      } else {
-        gx = Math.floor(Math.random() * (cols + 1));
-        gy = isFirst ? Math.floor(Math.random() * rows) : (Math.random() < 0.5 ? 0 : rows);
-        dx = 0;
-        dy = gy === 0 ? 1 : -1;
-      }
-
-      const speed = SPEED_MIN + Math.random() * (SPEED_MAX - SPEED_MIN);
-      const alpha = 0.25 + Math.random() * 0.45;
-      const trailLen = (3 + Math.floor(Math.random() * 4)) * GRID;
-
+    function makePulse(z) {
+      const reach = Math.max(4, Math.ceil(W / 2 / cell) * 3);
       return {
-        x: gx * GRID,
-        y: gy * GRID,
-        dx,
-        dy,
-        speed,
-        alpha,
-        trailLen,
-        trail: []
+        lane: Math.round((Math.random() * 2 - 1) * reach),
+        z: z,
+        speed: 0.0022 + Math.random() * 0.0028
       };
     }
 
-    function spawnParticles() {
-      particles = [];
-      for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const p = makeParticle(true);
-        if (p) particles.push(p);
+    function project(lane, z) {
+      const horizonY = H * HORIZON;
+      return { x: W / 2 + (lane * cell) / z, y: horizonY + (H - horizonY) / z };
+    }
+
+    function draw() {
+      const horizonY = H * HORIZON;
+      ctx.clearRect(0, 0, W, H);
+
+      const fade = ctx.createLinearGradient(0, horizonY, 0, H);
+      fade.addColorStop(0, 'rgba(' + rgb + ', 0)');
+      fade.addColorStop(0.12, 'rgba(' + rgb + ', 0.16)');
+      fade.addColorStop(1, 'rgba(' + rgb + ', 0.42)');
+      ctx.strokeStyle = fade;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let lane = -LANES; lane <= LANES; lane++) {
+        const near = project(lane, 1);
+        const far = project(lane, DEPTH);
+        ctx.moveTo(far.x, far.y);
+        ctx.lineTo(near.x, near.y);
       }
+      const frac = offset - Math.floor(offset);
+      for (let i = 1; i <= DEPTH; i++) {
+        const y = project(0, i + 1 - frac).y;
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+      }
+      ctx.stroke();
+
+      pulses.forEach(function (p) {
+        const head = project(p.lane, Math.max(p.z, 0.6));
+        const tail = project(p.lane, p.z + 1.6);
+        const trail = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+        trail.addColorStop(0, 'rgba(' + rgb + ', 0)');
+        trail.addColorStop(1, 'rgba(' + rgb + ', ' + Math.min(1, 5 / p.z) + ')');
+        ctx.strokeStyle = trail;
+        ctx.lineWidth = Math.min(2, 0.8 + 2 / p.z);
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(head.x, head.y);
+        ctx.stroke();
+      });
     }
 
     function resizeCanvas() {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      W = window.innerWidth;
-      H = window.innerHeight;
+      W = hero.clientWidth;
+      H = Math.min(hero.clientHeight, window.innerHeight);
+      canvas.style.height = H + 'px';
+      cell = Math.max(W / 7, 130);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      spawnParticles();
-    }
-
-    function stepParticle(p, dt) {
-      const dist = p.speed * dt;
-      p.x += p.dx * dist;
-      p.y += p.dy * dist;
-
-      const sx = snap(p.x);
-      const sy = snap(p.y);
-      const last = p.trail[p.trail.length - 1];
-      if (!last || last.x !== sx || last.y !== sy) {
-        p.trail.push({ x: sx, y: sy });
-        while (p.trail.length > Math.ceil(TRAIL_MAX / GRID) + 1) {
-          p.trail.shift();
-        }
-      }
-
-      const margin = GRID * 3;
-      if (p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin) {
-        const fresh = makeParticle(false);
-        if (fresh) {
-          Object.assign(p, fresh);
-        }
-      }
-    }
-
-    function drawParticle(p) {
-      if (p.trail.length < 2) return;
-
-      for (let i = 1; i < p.trail.length; i++) {
-        const t = i / p.trail.length;
-        const a = t * p.alpha;
-
-        ctx.beginPath();
-        ctx.moveTo(p.trail[i - 1].x, p.trail[i - 1].y);
-        ctx.lineTo(p.trail[i].x, p.trail[i].y);
-        ctx.strokeStyle = baseColor;
-        ctx.globalAlpha = a;
-        ctx.lineWidth = 1;
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        ctx.stroke();
-      }
-
-      const hx = snap(p.x);
-      const hy = snap(p.y);
-      ctx.beginPath();
-      ctx.arc(hx, hy, 1.25, 0, Math.PI * 2);
-      ctx.fillStyle = baseColor;
-      ctx.globalAlpha = p.alpha;
-      ctx.shadowColor = baseColor;
-      ctx.shadowBlur = 4;
-      ctx.fill();
+      draw();
     }
 
     function render(timestamp) {
       frameId = null;
-      if (motionPaused || isReducedMotion || document.hidden) return;
-
-      const delta = timestamp - lastTime;
-      if (delta < 1000 / FPS_CAP) {
-        frameId = window.requestAnimationFrame(render);
-        return;
-      }
-      const dt = Math.min(delta, 50);
+      if (motionPaused || isReducedMotion || document.hidden || !onScreen) return;
+      const dt = Math.min(timestamp - lastTime, 50);
       lastTime = timestamp;
 
-      ctx.clearRect(0, 0, W, H);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      const scroll = window.scrollY;
+      offset += dt * DRIFT + (scroll - lastScroll) * SCROLL_DRIFT;
+      lastScroll = scroll;
 
-      particles.forEach(function (p) {
-        stepParticle(p, dt);
-        drawParticle(p);
+      pulses.forEach(function (p, i) {
+        p.z -= dt * p.speed;
+        if (p.z < 0.6) pulses[i] = makePulse(DEPTH + Math.random() * 10);
       });
 
-      ctx.globalAlpha = 1;
-      ctx.shadowBlur = 0;
+      draw();
       frameId = window.requestAnimationFrame(render);
     }
 
     function start() {
-      if (frameId === null && !motionPaused && !isReducedMotion && !document.hidden) {
+      if (frameId === null && onScreen && !motionPaused && !isReducedMotion && !document.hidden) {
         lastTime = performance.now();
+        lastScroll = window.scrollY;
         frameId = window.requestAnimationFrame(render);
       }
     }
@@ -200,17 +167,22 @@
         window.cancelAnimationFrame(frameId);
         frameId = null;
       }
-      ctx.clearRect(0, 0, W, H);
+    }
+
+    function updateColor() {
+      rgb = root.getAttribute('data-theme') === 'light' ? '9, 9, 11' : '250, 250, 250';
+      draw();
     }
 
     resizeCanvas();
-    updateColor();
+    for (let i = 0; i < PULSE_COUNT; i++) pulses.push(makePulse(2 + Math.random() * DEPTH));
 
-    let resizeTimer = null;
-    window.addEventListener('resize', function () {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(resizeCanvas, 150);
-    }, { passive: true });
+    onResize(hero, resizeCanvas);
+    onVisible(hero, function (visible) {
+      onScreen = visible;
+      if (visible) start();
+      else pause();
+    });
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) pause();
@@ -220,7 +192,752 @@
     return { start, pause, updateColor };
   }
 
-  const neonBackground = createNeonBackground();
+  const neonBackground = createPerspectiveFloor();
+
+  // ==========================================================================
+  // 0a. Latar per Seksi: tiap gambar mengikuti isi seksinya.
+  //     tentang: pengurutan (olimpiade informatika), tech: jalur sirkuit,
+  //     proyek: cabang Git, galeri: garis konstruksi desain,
+  //     riwayat: lingkar tahun, kontak: gelombang sinyal.
+  //     Hanya seksi yang terlihat yang digambar ulang.
+  // ==========================================================================
+  function createSectionScenes() {
+    const TAU = Math.PI * 2;
+
+    // Acak berbenih agar susunan tetap sama setiap kali ukuran berubah
+    function seeded(seed) {
+      return function () {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      };
+    }
+
+    function sortingScene() {
+      const COUNT = 40;
+      let bars = [];
+      let cursor = 0;
+      let sortedTo = 0;
+      let wait = 0;
+      let clock = 0;
+
+      function shuffle() {
+        const values = Array.from({ length: COUNT }, function (_, i) { return i + 1; });
+        for (let i = COUNT - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [values[i], values[j]] = [values[j], values[i]];
+        }
+        const old = bars;
+        bars = values.map(function (value, i) {
+          const same = old.find(function (b) { return b.value === value; });
+          return { value: value, x: same ? same.x : i };
+        });
+        sortedTo = 1;
+        cursor = 1;
+      }
+
+      // Satu langkah insertion sort
+      function step() {
+        if (sortedTo >= COUNT) {
+          wait = 2600;
+          sortedTo = 0;
+          return;
+        }
+        if (cursor > 0 && bars[cursor - 1].value > bars[cursor].value) {
+          [bars[cursor - 1], bars[cursor]] = [bars[cursor], bars[cursor - 1]];
+          cursor--;
+        } else {
+          sortedTo++;
+          cursor = sortedTo;
+        }
+      }
+
+      shuffle();
+      for (let i = 0; i < 160; i++) step();
+      bars.forEach(function (b, i) { b.x = i; });
+
+      return function (ctx, w, h, dt, time, ink) {
+        if (wait > 0) {
+          wait -= dt;
+          if (wait <= 0) shuffle();
+        } else {
+          clock += dt;
+          while (clock > 55 && wait <= 0) {
+            clock -= 55;
+            step();
+          }
+        }
+        const left = w * 0.4;
+        const slot = (w - left) / COUNT;
+        const settle = 1 - Math.pow(0.985, dt);
+        bars.forEach(function (b, i) {
+          b.x += (i - b.x) * settle;
+          const barHeight = (b.value / COUNT) * h * 0.8;
+          ctx.fillStyle = ink(i === cursor && wait <= 0 ? 0.95 : 0.3);
+          ctx.fillRect(left + b.x * slot, h - barHeight, slot * 0.6, barHeight);
+        });
+      };
+    }
+
+    function circuitScene() {
+      let traces = [];
+      let key = '';
+
+      function build(w, h) {
+        const rand = seeded(77);
+        const rows = Math.max(10, Math.round(h / 34));
+        traces = Array.from({ length: rows }, function (_, i) {
+          const y = ((i + 0.5) / rows) * h;
+          const x1 = w * (0.72 + rand() * 0.16);
+          const x2 = x1 - 30 - rand() * w * 0.12;
+          const bend = (rand() < 0.5 ? -1 : 1) * (1 + Math.floor(rand() * 2)) * 17;
+          const points = [[w, y], [x1, y], [x1 - Math.abs(bend), y + bend], [x2 - Math.abs(bend), y + bend]];
+          let length = 0;
+          const marks = points.map(function (p, n) {
+            if (n) length += Math.hypot(p[0] - points[n - 1][0], p[1] - points[n - 1][1]);
+            return length;
+          });
+          return { points: points, marks: marks, length: length, phase: rand(), speed: 0.05 + rand() * 0.06 };
+        });
+      }
+
+      function at(trace, d) {
+        for (let n = 1; n < trace.points.length; n++) {
+          if (d <= trace.marks[n]) {
+            const k = (d - trace.marks[n - 1]) / (trace.marks[n] - trace.marks[n - 1]);
+            const a = trace.points[n - 1];
+            const b = trace.points[n];
+            return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+          }
+        }
+        return trace.points[trace.points.length - 1];
+      }
+
+      return function (ctx, w, h, dt, time, ink) {
+        if (key !== w + 'x' + h) {
+          key = w + 'x' + h;
+          build(w, h);
+        }
+        ctx.lineWidth = 1;
+        traces.forEach(function (trace) {
+          ctx.strokeStyle = ink(0.42);
+          ctx.beginPath();
+          trace.points.forEach(function (p) { ctx.lineTo(p[0], p[1]); });
+          ctx.stroke();
+          const end = trace.points[3];
+          ctx.beginPath();
+          ctx.arc(end[0] - 4, end[1], 4, 0, TAU);
+          ctx.stroke();
+
+          const run = trace.length * 2.2;
+          const head = (time * trace.speed + trace.phase * run) % run;
+          for (let n = 0; n < 12; n++) {
+            const d = head - n * 5;
+            if (d < 0 || d > trace.length) continue;
+            const p = at(trace, d);
+            ctx.fillStyle = ink(1 - n / 12);
+            ctx.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3);
+          }
+        });
+      };
+    }
+
+    // Satu jalur utama bercabang ke setiap proyek. Posisi ujung cabang dibaca
+    // dari baris proyek, jadi tetap menempel saat detail dibuka atau ditutup.
+    function branchScene() {
+      const rand = seeded(31);
+      const branches = [];
+
+      function branchState(i) {
+        if (!branches[i]) {
+          const commits = [];
+          for (let d = 60 + rand() * 50; d < 6000; d += 58 + rand() * 90) commits.push(d);
+          branches[i] = { commits: commits, glow: 0, head: rand() * 700 };
+        }
+        return branches[i];
+      }
+
+      // Ubah titik sudut menjadi garis rapat bersudut lengkung, lengkap dengan jaraknya
+      function trace(corners, radius) {
+        const out = [{ x: corners[0][0], y: corners[0][1], d: 0 }];
+        function add(x, y) {
+          const last = out[out.length - 1];
+          out.push({ x: x, y: y, d: last.d + Math.hypot(x - last.x, y - last.y) });
+        }
+        for (let n = 1; n < corners.length - 1; n++) {
+          const a = corners[n - 1];
+          const b = corners[n];
+          const c = corners[n + 1];
+          const ab = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const bc = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
+          const r = Math.min(radius, ab / 2, bc / 2);
+          const p = [b[0] + ((a[0] - b[0]) / ab) * r, b[1] + ((a[1] - b[1]) / ab) * r];
+          const q = [b[0] + ((c[0] - b[0]) / bc) * r, b[1] + ((c[1] - b[1]) / bc) * r];
+          for (let k = 0; k <= 6; k++) {
+            const t = k / 6;
+            const u = 1 - t;
+            add(u * u * p[0] + 2 * u * t * b[0] + t * t * q[0], u * u * p[1] + 2 * u * t * b[1] + t * t * q[1]);
+          }
+        }
+        add(corners[corners.length - 1][0], corners[corners.length - 1][1]);
+        return out;
+      }
+
+      function pointAt(path, d) {
+        for (let n = 1; n < path.length; n++) {
+          if (d <= path[n].d) {
+            const a = path[n - 1];
+            const b = path[n];
+            const k = (d - a.d) / (b.d - a.d || 1);
+            return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+          }
+        }
+        return path[path.length - 1];
+      }
+
+      function dot(ctx, x, y, r) {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, TAU);
+        ctx.fill();
+      }
+
+      return function (ctx, w, h, dt, time, ink, section) {
+        const items = Array.from(section.querySelectorAll('.project-item'));
+        if (!items.length) return;
+        const origin = section.getBoundingClientRect();
+        const wide = w > 768;
+        const targets = items.map(function (item) {
+          const badge = item.querySelector('.project-badges-group').getBoundingClientRect();
+          return { x: badge.left - origin.left, y: badge.top + badge.height / 2 - origin.top };
+        });
+        const listTop = items[0].getBoundingClientRect().top - origin.top;
+
+        const count = items.length;
+        const gap = wide ? 22 : 11;
+        const laneRight = wide
+          ? Math.min.apply(null, targets.map(function (t) { return t.x; })) - 40
+          : w - 26;
+        const top = wide ? 64 : 40;
+        const bottom = Math.max(top + 30, listTop - (wide ? 64 : 40));
+        const trunkY = (top + bottom) / 2;
+
+        // Beri tahu CSS batas kiri jalur agar judul dan deskripsi tidak tertimpa
+        const list = items[0].parentElement;
+        const limit = wide
+          ? Math.round(laneRight - (count - 1) * gap - 24 - (list.getBoundingClientRect().left - origin.left)) + 'px'
+          : 'none';
+        if (list.style.getPropertyValue('--branch-limit') !== limit) list.style.setProperty('--branch-limit', limit);
+
+        items.forEach(function (item, i) {
+          const state = branchState(i);
+          const active = item.matches(':hover, :focus-within') || item.classList.contains('is-expanded');
+          const goal = active ? 1 : 0;
+          state.glow = dt ? state.glow + (goal - state.glow) * Math.min(1, dt * 0.008) : goal;
+
+          // Cabang teratas menuju proyek pertama agar jalurnya tidak bersilangan
+          const laneY = count > 1 ? top + ((bottom - top) * i) / (count - 1) : trunkY;
+          const laneX = laneRight - i * gap;
+          const outer = Math.abs(i - (count - 1) / 2) / Math.max(1, (count - 1) / 2);
+          const split = w * ((wide ? 0.5 : 0.7) - outer * 0.06);
+          const path = trace([
+            [w * (wide ? 0.3 : 0.5), trunkY],
+            [split, trunkY],
+            [split + Math.abs(laneY - trunkY), laneY],
+            [laneX, laneY]
+          ].concat(wide
+            ? [[laneX, targets[i].y], [targets[i].x - 18, targets[i].y]]
+            : [[laneX, listTop]] // di HP teks selebar layar, jadi jalur berhenti di garis atas daftar
+          ), wide ? 20 : 10);
+          const length = path[path.length - 1].d;
+
+          ctx.lineWidth = 1.5 + state.glow * 0.5;
+          ctx.strokeStyle = ink(0.3 + state.glow * 0.4);
+          ctx.beginPath();
+          path.forEach(function (p) { ctx.lineTo(p.x, p.y); });
+          ctx.stroke();
+
+          // Kiriman bergerak dari jalur utama ke proyek
+          const run = length + 260;
+          state.head = (state.head + dt * (0.11 + state.glow * 0.1)) % run;
+          for (let n = 0; n < 26; n++) {
+            const d = state.head - n * 4;
+            if (d < 0 || d > length) continue;
+            const p = pointAt(path, d);
+            ctx.fillStyle = ink(1 - n / 26);
+            dot(ctx, p.x, p.y, 2.4 - n * 0.05);
+          }
+
+          // Titik commit menyala sesaat ketika dilewati
+          state.commits.forEach(function (d) {
+            if (d > length - 24) return;
+            const p = pointAt(path, d);
+            const passed = state.head - d;
+            const flare = passed > 0 && passed < 150 ? 1 - passed / 150 : 0;
+            ctx.fillStyle = ink(Math.min(1, 0.45 + state.glow * 0.35 + flare));
+            dot(ctx, p.x, p.y, 3.2 + flare * 2.4);
+          });
+
+          if (wide) {
+            const end = path[path.length - 1];
+            ctx.strokeStyle = ink(0.5 + state.glow * 0.5);
+            ctx.beginPath();
+            ctx.arc(end.x + 6, end.y, 6, 0, TAU);
+            ctx.stroke();
+            ctx.fillStyle = ink(state.glow);
+            dot(ctx, end.x + 6, end.y, 3);
+          }
+        });
+      };
+    }
+
+    function draftingScene() {
+      return function (ctx, w, h, dt, time, ink) {
+        const cx = w * 0.8;
+        const cy = Math.min(h * 0.32, 330);
+        const r = Math.min(w * 0.3, 300);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = ink(0.28);
+        ctx.beginPath();
+        [-1, -0.5, 0, 0.5, 1].forEach(function (k) {
+          ctx.moveTo(cx + r * k, 0);
+          ctx.lineTo(cx + r * k, h);
+          ctx.moveTo(0, cy + r * k);
+          ctx.lineTo(w, cy + r * k);
+        });
+        ctx.stroke();
+        ctx.strokeStyle = ink(0.45);
+        [1, 0.618, 0.382].forEach(function (k) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * k, 0, TAU);
+          ctx.stroke();
+        });
+
+        // Kurva pena dengan gagang yang berputar pelan
+        const a = time * 0.00025;
+        const start = [cx - r, cy];
+        const end = [cx + r, cy];
+        const h1 = [start[0] + Math.cos(a) * r * 0.8, start[1] + Math.sin(a) * r * 0.8];
+        const h2 = [end[0] - Math.cos(a * 1.3) * r * 0.8, end[1] - Math.sin(a * 1.3) * r * 0.8];
+        ctx.strokeStyle = ink(0.95);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(start[0], start[1]);
+        ctx.bezierCurveTo(h1[0], h1[1], h2[0], h2[1], end[0], end[1]);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = ink(0.6);
+        ctx.fillStyle = ink(0.95);
+        [[start, h1], [end, h2]].forEach(function (pair) {
+          ctx.beginPath();
+          ctx.moveTo(pair[0][0], pair[0][1]);
+          ctx.lineTo(pair[1][0], pair[1][1]);
+          ctx.stroke();
+          ctx.fillRect(pair[0][0] - 4, pair[0][1] - 4, 8, 8);
+          ctx.beginPath();
+          ctx.arc(pair[1][0], pair[1][1], 4, 0, TAU);
+          ctx.fill();
+        });
+      };
+    }
+
+    function ringsScene() {
+      const rand = seeded(19);
+      const rings = Array.from({ length: 26 }, function () {
+        return { start: rand() * TAU, sweep: 2.2 + rand() * 3.4, speed: (rand() - 0.5) * 0.00016, tone: 0.2 + rand() * 0.5 };
+      });
+      return function (ctx, w, h, dt, time, ink) {
+        const reach = Math.max(420, Math.min(w * 0.62, 900));
+        rings.forEach(function (ring, i) {
+          const from = ring.start + time * ring.speed;
+          ctx.strokeStyle = ink(ring.tone);
+          ctx.lineWidth = i % 5 === 0 ? 2 : 1;
+          ctx.beginPath();
+          ctx.arc(w * 0.94, h * 0.08, ((i + 1) / rings.length) * reach, from, from + ring.sweep);
+          ctx.stroke();
+        });
+      };
+    }
+
+    function signalScene() {
+      return function (ctx, w, h, dt, time, ink) {
+        const left = w * 0.36;
+        const span = w - left;
+        const rows = 17;
+        ctx.lineWidth = 1;
+        for (let row = 0; row < rows; row++) {
+          const k = row / (rows - 1) - 0.5;
+          ctx.strokeStyle = ink(0.75 - Math.abs(k) * 1.1);
+          ctx.beginPath();
+          for (let x = 0; x <= span; x += 6) {
+            const u = x / span;
+            const envelope = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.02)), 2);
+            const wave = Math.sin(u * 13 - time * 0.0011 + row * 0.24) * 0.65 + Math.sin(u * 29 - time * 0.0017) * 0.35;
+            ctx.lineTo(left + x, h * 0.5 + k * h * 0.5 + wave * envelope * h * 0.2);
+          }
+          ctx.stroke();
+        }
+      };
+    }
+
+    const scenes = [
+      ['tentang', sortingScene],
+      ['tech', circuitScene],
+      ['proyek', branchScene],
+      ['galeri', draftingScene],
+      ['pengalaman-pendidikan', ringsScene],
+      ['kontak', signalScene]
+    ].map(function (entry) {
+      const section = document.getElementById(entry[0]);
+      if (!section) return null;
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      canvas.className = 'section-scene';
+      canvas.setAttribute('aria-hidden', 'true');
+      section.prepend(canvas);
+      return { section: section, canvas: canvas, ctx: ctx, paint: entry[1](), w: 0, h: 0, visible: false };
+    }).filter(Boolean);
+
+    let rgb = '250, 250, 250';
+    let frameId = null;
+    let lastTime = 0;
+    let elapsed = 6000;
+
+    function ink(alpha) {
+      return 'rgba(' + rgb + ', ' + Math.max(0, alpha) + ')';
+    }
+
+    function drawScene(scene, dt) {
+      if (!scene.w || !scene.h) return;
+      scene.ctx.clearRect(0, 0, scene.w, scene.h);
+      scene.paint(scene.ctx, scene.w, scene.h, dt, elapsed, ink, scene.section);
+    }
+
+    function resizeScene(scene) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      scene.w = scene.section.clientWidth;
+      scene.h = scene.section.clientHeight;
+      scene.canvas.width = Math.round(scene.w * dpr);
+      scene.canvas.height = Math.round(scene.h * dpr);
+      scene.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawScene(scene, 0);
+    }
+
+    function canRun() {
+      return !motionPaused && !isReducedMotion && !document.hidden && scenes.some(function (s) { return s.visible; });
+    }
+
+    function render(timestamp) {
+      frameId = null;
+      if (!canRun()) return;
+      const dt = Math.min(timestamp - lastTime, 50);
+      lastTime = timestamp;
+      elapsed += dt;
+      scenes.forEach(function (scene) {
+        if (!scene.visible) return;
+        // Tinggi berubah selama detail proyek membuka: ikuti tiap frame agar tidak gepeng
+        if (scene.section.clientHeight !== scene.h) resizeScene(scene);
+        drawScene(scene, dt);
+      });
+      frameId = window.requestAnimationFrame(render);
+    }
+
+    function start() {
+      if (frameId !== null || !canRun()) return;
+      lastTime = performance.now();
+      frameId = window.requestAnimationFrame(render);
+    }
+
+    function pause() {
+      if (frameId === null) return;
+      window.cancelAnimationFrame(frameId);
+      frameId = null;
+    }
+
+    function updateColor() {
+      rgb = root.getAttribute('data-theme') === 'light' ? '9, 9, 11' : '250, 250, 250';
+      scenes.forEach(function (scene) { drawScene(scene, 0); });
+    }
+
+    scenes.forEach(function (scene) {
+      resizeScene(scene);
+      onResize(scene.section, function () { resizeScene(scene); });
+      onVisible(scene.section, function (visible) {
+        scene.visible = visible;
+        start();
+      });
+    });
+    document.addEventListener('visibilitychange', start);
+
+    return { start, pause, updateColor };
+  }
+
+  // ==========================================================================
+  // 0b. Potret Partikel
+  //     Foto dibaca sebagai titik-titik terang-gelap. Titik terbang menyusun
+  //     wajah, lalu foto asli mengambil alih. Setelah itu, area di sekitar
+  //     kursor atau sentuhan terurai kembali menjadi titik.
+  // ==========================================================================
+  function createParticlePortrait() {
+    const wrap = document.querySelector('.hud-image-wrapper');
+    const img = wrap && wrap.querySelector('img');
+    if (!wrap || !img) return null;
+
+    const BLEED = 0.35;      // ruang ekstra di luar foto untuk titik yang terbang
+    const LEVELS = 14;       // jumlah tingkat abu-abu, agar fillStyle jarang berganti
+    const TRAVEL = 1250;
+    const STAGGER = 750;
+    const HANDOFF = TRAVEL + STAGGER;
+    const FADE = 650;
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    canvas.className = 'portrait-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+
+    let size = 0;
+    let grid = 0;
+    let buckets = [];
+    let fine = [];           // titik rapat berwarna untuk area kursor
+    let fineGrid = 0;
+    let frameId = null;
+    let introStart = null;
+    let introDone = false;
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0, inside: false, strength: 0 };
+
+    function resize() {
+      size = wrap.clientWidth;
+      const full = size * (1 + BLEED * 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = canvas.height = Math.round(full * dpr);
+      canvas.style.width = canvas.style.height = full + 'px';
+      canvas.style.left = canvas.style.top = -size * BLEED + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, size * BLEED * dpr, size * BLEED * dpr);
+    }
+
+    function sample() {
+      grid = size < 340 ? 88 : 116;
+      const off = document.createElement('canvas');
+      off.width = off.height = grid;
+      const offCtx = off.getContext('2d', { willReadFrequently: true });
+      offCtx.drawImage(img, 0, 0, grid, grid);
+      const data = offCtx.getImageData(0, 0, grid, grid).data;
+
+      buckets = Array.from({ length: LEVELS }, function () { return []; });
+      for (let row = 0; row < grid; row++) {
+        for (let col = 0; col < grid; col++) {
+          const i = (row * grid + col) * 4;
+          const lum = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
+          const angle = Math.random() * Math.PI * 2;
+          const radius = 0.35 + Math.random() * 0.5;
+          buckets[Math.min(LEVELS - 1, Math.floor(lum * LEVELS))].push({
+            // koordinat 0..1 relatif terhadap foto
+            x: (col + 0.5) / grid,
+            y: (row + 0.5) / grid,
+            sx: 0.5 + Math.cos(angle) * radius,
+            sy: 0.5 + Math.sin(angle) * radius,
+            curl: (Math.random() - 0.5) * 0.35,
+            // tersusun dari tengah wajah ke arah tepi
+            delay: Math.min(1, Math.hypot(col / grid - 0.5, row / grid - 0.4) * 1.1 + Math.random() * 0.25) * STAGGER,
+            seed: Math.random() * Math.PI * 2
+          });
+        }
+      }
+    }
+
+    // Warna dicampur 25% abu-abu, sama dengan filter foto saat di-hover
+    function sampleFine() {
+      fineGrid = size < 340 ? 110 : 150;
+      const off = document.createElement('canvas');
+      off.width = off.height = fineGrid;
+      const offCtx = off.getContext('2d', { willReadFrequently: true });
+      offCtx.imageSmoothingQuality = 'high';
+      offCtx.drawImage(img, 0, 0, fineGrid, fineGrid);
+      const data = offCtx.getImageData(0, 0, fineGrid, fineGrid).data;
+      fine = [];
+      for (let i = 0; i < data.length; i += 4) {
+        const n = i / 4;
+        const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        const mix = [0, 1, 2].map(function (c) { return Math.round(data[i + c] * 0.75 + gray * 0.25); });
+        fine.push({
+          x: (n % fineGrid + 0.5) / fineGrid,
+          y: (Math.floor(n / fineGrid) + 0.5) / fineGrid,
+          color: 'rgb(' + mix.join(',') + ')',
+          seed: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function eachBucket(paint) {
+      const light = root.getAttribute('data-theme') === 'light';
+      const cell = size / grid;
+      buckets.forEach(function (points, level) {
+        const lum = (level + 0.5) / LEVELS;
+        const gray = Math.round(lum * 255);
+        ctx.fillStyle = 'rgb(' + gray + ',' + gray + ',' + gray + ')';
+        const dot = cell * (0.35 + 0.75 * (light ? 1 - lum : lum));
+        for (let i = 0; i < points.length; i++) paint(points[i], dot);
+      });
+    }
+
+    function clear() {
+      const edge = size * BLEED;
+      ctx.clearRect(-edge, -edge, size + edge * 2, size + edge * 2);
+    }
+
+    function drawIntro(elapsed) {
+      clear();
+      const fadeOut = 1 - Math.max(0, elapsed - HANDOFF) / FADE;
+      ctx.globalAlpha = Math.max(0, Math.min(1, elapsed / 350, fadeOut));
+      eachBucket(function (p, dot) {
+        const t = Math.max(0, Math.min(1, (elapsed - p.delay) / TRAVEL));
+        const left = Math.pow(1 - t, 4);
+        const bend = Math.sin(Math.PI * left) * p.curl;
+        const dx = p.sx - p.x;
+        const dy = p.sy - p.y;
+        const x = (p.x + dx * left - dy * bend) * size;
+        const y = (p.y + dy * left + dx * bend) * size;
+        ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPointer(time) {
+      clear();
+      const radius = size * 0.27 * pointer.strength;
+      if (radius < 1) return;
+      const cell = size / fineGrid;
+      for (let i = 0; i < fine.length; i++) {
+        const p = fine[i];
+        const dx = p.x * size - pointer.x;
+        const dy = p.y * size - pointer.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= radius) continue;
+        const pull = 1 - dist / radius;
+        // Nol di pusat dan tepi: titik merenggang tanpa melubangi wajah
+        const push = pull * (1 - pull) * size * 0.07;
+        const nx = dist > 0.01 ? dx / dist : 0;
+        const ny = dist > 0.01 ? dy / dist : 0;
+        const drift = Math.min(1, pull * 2.5) * cell * 0.22;
+        const x = p.x * size + nx * push + Math.cos(time * 0.002 + p.seed) * drift;
+        const y = p.y * size + ny * push + Math.sin(time * 0.002 + p.seed) * drift;
+        // Hampir rapat: celah tipis memberi kesan titik, wajah tetap terbaca
+        const d = cell * (1.08 + 0.04 * Math.min(1, pull * 2.5));
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x - d / 2, y - d / 2, d, d);
+      }
+    }
+
+    function setMask() {
+      const radius = size * 0.27 * pointer.strength;
+      const mask = radius < 1
+        ? ''
+        : 'radial-gradient(circle ' + radius + 'px at ' + pointer.x + 'px ' + pointer.y + 'px, transparent 96%, #000 100%)';
+      img.style.webkitMaskImage = mask;
+      img.style.maskImage = mask;
+    }
+
+    function render(time) {
+      frameId = null;
+      if (motionPaused || isReducedMotion) return;
+
+      if (!introDone) {
+        if (introStart === null) introStart = time;
+        const elapsed = time - introStart;
+        if (elapsed >= HANDOFF) wrap.classList.remove('is-assembling');
+        if (elapsed >= HANDOFF + FADE) {
+          introDone = true;
+          clear();
+        } else {
+          drawIntro(elapsed);
+        }
+        requestFrame();
+        return;
+      }
+
+      pointer.x += (pointer.tx - pointer.x) * 0.22;
+      pointer.y += (pointer.ty - pointer.y) * 0.22;
+      pointer.strength += ((pointer.inside ? 1 : 0) - pointer.strength) * 0.12;
+      if (!pointer.inside && pointer.strength < 0.02) pointer.strength = 0;
+      setMask();
+      drawPointer(time);
+      // Berhenti total saat tidak ada interaksi agar hemat baterai
+      if (pointer.inside || pointer.strength > 0) requestFrame();
+    }
+
+    function requestFrame() {
+      if (frameId === null) frameId = window.requestAnimationFrame(render);
+    }
+
+    // Tampilkan foto asli apa adanya: dipakai saat dijeda atau bila gagal
+    function settle() {
+      if (frameId !== null) {
+        window.cancelAnimationFrame(frameId);
+        frameId = null;
+      }
+      introDone = true;
+      pointer.inside = false;
+      pointer.strength = 0;
+      wrap.classList.remove('is-assembling');
+      setMask();
+      clear();
+    }
+
+    function follow(e) {
+      if (motionPaused || isReducedMotion || !buckets.length) return;
+      const rect = wrap.getBoundingClientRect();
+      pointer.tx = e.clientX - rect.left;
+      pointer.ty = e.clientY - rect.top;
+      if (pointer.strength === 0) {
+        pointer.x = pointer.tx;
+        pointer.y = pointer.ty;
+      }
+      pointer.inside = true;
+      requestFrame();
+    }
+
+    function release() {
+      pointer.inside = false;
+    }
+
+    function begin() {
+      try {
+        resize();
+        sample();
+        sampleFine();
+      } catch (_) {
+        // Piksel tidak bisa dibaca (mis. halaman dibuka lewat file://)
+        buckets = [];
+        settle();
+        return;
+      }
+      wrap.appendChild(canvas);
+      if (introDone || motionPaused || isReducedMotion) settle();
+      else requestFrame();
+    }
+
+    if (!motionPaused) wrap.classList.add('is-assembling');
+    if (img.complete && img.naturalWidth) {
+      begin();
+    } else {
+      img.addEventListener('load', begin, { once: true });
+      img.addEventListener('error', settle, { once: true });
+    }
+
+    wrap.addEventListener('pointerenter', follow);
+    wrap.addEventListener('pointermove', follow);
+    wrap.addEventListener('pointerleave', release);
+    wrap.addEventListener('pointercancel', release);
+
+    window.addEventListener('resize', function () {
+      if (buckets.length && wrap.clientWidth !== size) resize();
+    }, { passive: true });
+
+    return { settle };
+  }
+
+  const portrait = createParticlePortrait();
+  let sectionScenes = null;
 
   // ==========================================================================
   // Section Content Typewriter Animation on Scroll (Anti-CLS Ghost Technique)
@@ -353,10 +1070,11 @@
   }
 
   function setupTypewriterOnScroll() {
-    const rawItems = document.querySelectorAll('.typewrite-on-scroll');
+    // Dipanggil ulang setiap data JSON selesai dimuat: hanya proses elemen baru,
+    // karena teks yang sedang diketik tidak boleh dibaca ulang.
+    const rawItems = Array.from(document.querySelectorAll('.typewrite-on-scroll:not([data-tw-text])'));
     if (rawItems.length === 0) return;
 
-    typewriteItems.length = 0;
     rawItems.forEach(function (el) {
       typewriteItems.push(el);
       const fullText = el.textContent.trim();
@@ -388,7 +1106,7 @@
 
     if (isReducedMotion || motionPaused || !('IntersectionObserver' in window)) return;
 
-    twObserver = new IntersectionObserver(
+    if (!twObserver) twObserver = new IntersectionObserver(
       function (entries) {
         if (!twObserver) return;
         entries.forEach(function (entry) {
@@ -403,7 +1121,7 @@
       { rootMargin: '0px 0px -4% 0px', threshold: 0.08 }
     );
 
-    typewriteItems.forEach(function (item) {
+    rawItems.forEach(function (item) {
       const parentProject = item.closest('.project-item');
       if (parentProject && !parentProject.classList.contains('is-expanded')) {
         return;
@@ -454,11 +1172,14 @@
         });
       }
       if (neonBackground) neonBackground.pause();
+      if (portrait) portrait.settle();
+      if (sectionScenes) sectionScenes.pause();
     } else {
       if (resumeTypewriter) {
         typewriterTimer = window.setTimeout(resumeTypewriter, 0);
       }
       if (neonBackground) neonBackground.start();
+      if (sectionScenes) sectionScenes.start();
     }
   }
 
@@ -515,9 +1236,7 @@
     const selectors = [
       '.content-section > *',
       '.project-item',
-      '.resume-item',
-      '.tech-group-item',
-      '.hud-frame'
+      '.resume-item'
     ];
 
     const seen = new Set();
@@ -565,11 +1284,11 @@
             target.classList.add('is-visible');
 
             // Jika elemen merupakan label atau heading, jalankan efek penyusunan karakter dari acak
-            if (target.classList.contains('section-label') || target.classList.contains('section-heading') || target.classList.contains('stream-column-heading') || target.classList.contains('tech-group-title')) {
+            if (target.classList.contains('section-heading') || target.classList.contains('stream-column-heading') || target.classList.contains('tech-group-title')) {
               decodeTextOnScroll(target);
             } else {
               // Jika memiliki anak label/heading di dalamnya, jalankan juga
-              const childHeading = target.querySelector('.section-label, .section-heading, .stream-column-heading, .tech-group-title');
+              const childHeading = target.querySelector('.section-heading, .stream-column-heading, .tech-group-title');
               if (childHeading) decodeTextOnScroll(childHeading);
             }
 
@@ -613,6 +1332,8 @@
   setupScrollReveal();
   setupDividerReveal();
   setupTypewriterOnScroll();
+  // Setelah scroll reveal, supaya kanvas latar tidak ikut dianimasikan masuk
+  sectionScenes = createSectionScenes();
   setMotionPaused(motionPaused);
 
   function handleReducedMotionChange(event) {
@@ -659,6 +1380,7 @@
       }
     }
     if (neonBackground) neonBackground.updateColor();
+    if (sectionScenes) sectionScenes.updateColor();
   }
 
   const currentTheme = getPreferredTheme();
@@ -943,10 +1665,26 @@
       telemetryReticle.style.top = topPx + 'px';
     }
 
+    updateResumeTimeline();
+
     if (telemetryReadout) {
       const pct = Math.round(progress * 100);
       telemetryReadout.textContent = (pct < 10 ? '00' : pct < 100 ? '0' : '') + pct + '%';
     }
+  }
+
+  // Garis waktu riwayat terisi sampai garis baca (65% tinggi layar)
+  function updateResumeTimeline() {
+    const readLine = window.innerHeight * 0.65;
+    document.querySelectorAll('.resume-list').forEach(function (list) {
+      const rect = list.getBoundingClientRect();
+      if (!rect.height) return;
+      const fill = isReducedMotion ? 1 : Math.min(1, Math.max(0, (readLine - rect.top) / rect.height));
+      list.style.setProperty('--fill', fill.toFixed(3));
+      Array.from(list.children).forEach(function (item) {
+        item.classList.toggle('is-reached', fill > 0 && item.offsetTop <= fill * rect.height);
+      });
+    });
   }
 
   let telemetryTicking = false;
@@ -999,7 +1737,7 @@
       timeGreeting = 'Selamat malam';
     }
 
-    greetingTextEl.textContent = `Halo, ${timeGreeting.toLowerCase()}! Senang Anda mampir ke portfolio saya. Semoga harimu menyenangkan dan mari terhubung untuk berkolaborasi.`;
+    greetingTextEl.textContent = `Halo, ${timeGreeting.toLowerCase()}! Senang Anda mampir ke portfolio saya. Semoga harimu menyenangkan dan mari terhubung untuk sekedar berkomunikasi ataupun berkolaborasi.`;
   }
 
   updateGreetingMessage();
@@ -1021,48 +1759,154 @@
     const projectItems = document.querySelectorAll('.project-item');
 
     projectItems.forEach(function (item) {
-      const toggleBtn = item.querySelector('.project-detail-toggle');
-      const header = item.querySelector('.project-item-header');
+      const toggleBtn = item.querySelector('.project-toggle');
+      if (!toggleBtn) return;
 
-      // Hindari pasang ganda jika dipanggil ulang
-      if (item.dataset.toggleBound === 'true') return;
-      item.dataset.toggleBound = 'true';
-
-      function toggleDetails(expanded) {
-        const isNowExpanded = typeof expanded === 'boolean' ? expanded : !item.classList.contains('is-expanded');
-        item.classList.toggle('is-expanded', isNowExpanded);
-
-        if (isNowExpanded) {
-          const descEl = item.querySelector('.typewrite-on-scroll');
-          if (descEl && descEl.dataset.twDone !== 'true') {
-            typewriteElement(descEl, 80);
-          }
+      toggleBtn.addEventListener('click', function () {
+        const expanded = item.classList.toggle('is-expanded');
+        toggleBtn.setAttribute('aria-expanded', String(expanded));
+        const descEl = item.querySelector('.typewrite-on-scroll');
+        if (expanded && descEl && descEl.dataset.twDone !== 'true') {
+          typewriteElement(descEl, 80);
         }
+      });
+    });
+  }
 
-        if (toggleBtn) {
-          toggleBtn.setAttribute('aria-expanded', String(isNowExpanded));
-          const titleLink = item.querySelector('.project-item-title a');
-          const title = titleLink ? titleLink.textContent.trim().replace(/\s*→\s*$/, '') : 'proyek';
-          toggleBtn.setAttribute(
-            'aria-label',
-            (isNowExpanded ? 'Sembunyikan' : 'Tampilkan') + ' detail ' + title
-          );
-        }
-      }
+  // ==========================================================================
+  // 9. Tech Stack Loader: memuat daftar teknologi dari data/tech.json
+  //    Tiap item berupa teks, atau { nama, tag } bila tag proyeknya berbeda nama.
+  // ==========================================================================
+  function loadTechStack() {
+    const container = document.getElementById('tech-groups');
+    if (!container) return Promise.resolve();
 
-      if (toggleBtn) {
-        toggleBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          toggleDetails();
-        });
-      }
+    function create(tag, className, text) {
+      const el = document.createElement(tag);
+      el.className = className;
+      if (text) el.textContent = text;
+      return el;
+    }
 
-      if (header) {
-        header.addEventListener('click', function (e) {
-          if (e.target.closest('a') || e.target.closest('button')) return;
-          toggleDetails();
-        });
-      }
+    return fetch('data/tech.json')
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        container.replaceChildren.apply(container, data.grup.map(function (group) {
+          const wrap = create('div', 'tech-group-item');
+          const list = create('div', 'tech-badges-list');
+          group.item.forEach(function (item) {
+            const name = typeof item === 'string' ? item : item.nama;
+            const badge = create('span', 'tech-badge', name);
+            badge.setAttribute('data-match', item.tag || name);
+            list.appendChild(badge);
+          });
+          wrap.append(create('span', 'tech-group-title', group.judul), list);
+          return wrap;
+        }));
+      })
+      .catch(function (err) {
+        console.warn('[tech-loader] Gagal memuat data/tech.json:', err.message);
+      });
+  }
+
+  const techReady = loadTechStack();
+
+  // ==========================================================================
+  // 9a. Peta Teknologi ke Proyek
+  //     Badge dengan data-match dicocokkan ke tag/bahasa di data/projects.json.
+  //     Menyorot salah satu sisi menyalakan pasangannya dan menarik garisnya.
+  // ==========================================================================
+  function setupTechMap(projects) {
+    const map = document.getElementById('tech-map');
+    const panel = document.getElementById('tech-projects');
+    const list = document.getElementById('tech-projects-list');
+    const svg = document.getElementById('tech-links');
+    if (!map || !panel || !list || !svg) return;
+
+    const projectNodes = projects.map(function (project) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tech-project-btn';
+      btn.textContent = project.judul;
+      btn.addEventListener('click', function () {
+        const card = document.getElementById(project.id);
+        if (!card) return;
+        const toggle = card.querySelector('.project-toggle');
+        if (!card.classList.contains('is-expanded')) toggle.click();
+        toggle.focus({ preventScroll: true });
+        card.scrollIntoView({ behavior: isReducedMotion ? 'auto' : 'smooth', block: 'start' });
+      });
+      li.appendChild(btn);
+      list.appendChild(li);
+      return btn;
+    });
+
+    const links = [];
+    map.querySelectorAll('.tech-badge[data-match]').forEach(function (badge) {
+      const match = badge.getAttribute('data-match').toLowerCase();
+      const hits = projects.reduce(function (acc, project, i) {
+        const terms = (project.tags || []).concat(project.bahasa || []);
+        if (terms.some(function (t) { return t.toLowerCase() === match; })) acc.push(i);
+        return acc;
+      }, []);
+      if (!hits.length) return;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = badge.className;
+      btn.textContent = badge.textContent;
+      btn.setAttribute('aria-label', badge.textContent + ', dipakai di ' +
+        hits.map(function (i) { return projects[i].judul; }).join(' dan '));
+      badge.replaceWith(btn);
+      hits.forEach(function (i) { links.push({ badge: btn, project: projectNodes[i] }); });
+    });
+    if (!links.length) return;
+    panel.hidden = false;
+
+    function highlight(node) {
+      const active = links.filter(function (l) { return l.badge === node || l.project === node; });
+      const lit = new Set([node]);
+      active.forEach(function (l) { lit.add(l.badge); lit.add(l.project); });
+
+      map.classList.toggle('has-focus', active.length > 0);
+      map.querySelectorAll('.tech-badge, .tech-project-btn').forEach(function (el) {
+        el.classList.toggle('is-lit', active.length > 0 && lit.has(el));
+      });
+
+      const origin = map.getBoundingClientRect();
+      svg.replaceChildren.apply(svg, active.map(function (l) {
+        const a = l.badge.getBoundingClientRect();
+        const b = l.project.getBoundingClientRect();
+        const x1 = a.right - origin.left;
+        const y1 = a.top + a.height / 2 - origin.top;
+        const x2 = b.left - origin.left - 10;
+        const y2 = b.top + b.height / 2 - origin.top;
+        const mid = x1 + (x2 - x1) * 0.6;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('pathLength', '1');
+        path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' C' + mid + ' ' + y1 + ' ' + mid + ' ' + y2 + ' ' + x2 + ' ' + y2);
+        return path;
+      }));
+    }
+
+    function reset() {
+      highlight(null);
+    }
+
+    new Set(links.flatMap(function (l) { return [l.badge, l.project]; })).forEach(function (node) {
+      node.addEventListener('pointerenter', function (e) {
+        if (e.pointerType !== 'touch') highlight(node);
+      });
+      node.addEventListener('pointerleave', function (e) {
+        if (e.pointerType !== 'touch') reset();
+      });
+      node.addEventListener('focus', function () { highlight(node); });
+      node.addEventListener('blur', reset);
+      node.addEventListener('click', function () { highlight(node); });
     });
   }
 
@@ -1099,12 +1943,19 @@
       return (
         '<article class="project-item' + (isExpanded ? ' is-expanded' : '') + '" id="' + escapeHtml(item.id || 'project-card-' + cardNum) + '">' +
           '<div class="project-item-header">' +
-            '<div class="project-title-meta">' +
-              '<span class="project-item-title">' +
-                '<a href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer">' +
-                  escapeHtml(item.judul) + ' &rarr;' +
-                '</a>' +
-              '</span>' +
+            '<h3 class="project-item-title">' +
+              '<button ' +
+                'type="button" ' +
+                'class="project-toggle" ' +
+                'aria-expanded="' + isExpanded + '" ' +
+                'aria-controls="project-detail-' + cardNum + '"' +
+              '>' +
+                '<span>' + escapeHtml(item.judul) + '</span>' +
+                '<svg class="toggle-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">' +
+                  '<polyline points="6 9 12 15 18 9"></polyline>' +
+                '</svg>' +
+              '</button>' +
+            '</h3>' +
               '<div class="project-badges-group">' +
                 '<span class="project-badge-tag">' + escapeHtml(item.kategori) + '</span>' +
                 '<a ' +
@@ -1133,19 +1984,6 @@
                   '</span>' +
                 '</a>' +
               '</div>' +
-            '</div>' +
-            '<button ' +
-              'type="button" ' +
-              'id="toggle-project-' + cardNum + '" ' +
-              'class="project-detail-toggle" ' +
-              'aria-expanded="' + isExpanded + '" ' +
-              'aria-controls="project-detail-' + cardNum + '" ' +
-              'aria-label="' + (isExpanded ? 'Sembunyikan' : 'Tampilkan') + ' detail proyek ' + escapeHtml(item.judul) + '"' +
-            '>' +
-              '<svg class="toggle-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                '<polyline points="6 9 12 15 18 9"></polyline>' +
-              '</svg>' +
-            '</button>' +
           '</div>' +
           '<div class="project-item-details" id="project-detail-' + cardNum + '">' +
             '<div class="project-item-details-inner">' +
@@ -1154,6 +1992,10 @@
               '</p>' +
               '<div class="project-item-meta">' +
                 tagsHtml +
+              '</div>' +
+              '<div class="project-item-actions">' +
+                '<a class="contact-pill" href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer" ' +
+                  'aria-label="Buka kode ' + escapeHtml(item.judul) + ' di GitHub">Buka di GitHub</a>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -1172,6 +2014,8 @@
 
         // Pasang listener accordion pada kartu yang baru di-render
         setupProjectToggles();
+        // Garis ke proyek butuh kedua data: tunggu tech stack selesai dimuat
+        techReady.then(function () { setupTechMap(data.proyek); });
 
         // Daftarkan elemen typewriter baru ke observer
         if (typeof setupTypewriterOnScroll === 'function') {
@@ -1191,7 +2035,7 @@
   setupProjectsLoader();
 
   // ==========================================================================
-  // 10. Floating CV Download Placeholder Controller
+  // 10. CV Download Placeholder Controller
   // TODO: Ketika file fisik CV (PDF) sudah selesai disusun, hubungkan tombol
   //       ini langsung ke berkas PDF (misal: "dokumen/cv-bachtiar-nugraha.pdf")
   //       atau jadikan tag <a> dengan atribut download="CV-Bachtiar-Nugraha.pdf".
@@ -1199,7 +2043,6 @@
   function setupFloatingCV() {
     const cvBtn = document.getElementById('floating-cv-btn');
     const toast = document.getElementById('floating-cv-toast');
-    const statusEl = document.getElementById('cv-btn-status');
     if (!cvBtn || !toast) return;
 
     let toastTimer = null;
@@ -1209,20 +2052,12 @@
         clearTimeout(toastTimer);
       }
 
-      // Berikan respons visual interaktif pada status badge tombol
-      if (statusEl) {
-        statusEl.textContent = '[ PROSES KURASI ]';
-      }
-
       toast.classList.add('is-active');
       cvBtn.setAttribute('aria-expanded', 'true');
 
       toastTimer = setTimeout(function () {
         toast.classList.remove('is-active');
         cvBtn.setAttribute('aria-expanded', 'false');
-        if (statusEl) {
-          statusEl.textContent = '[ SEGERA ]';
-        }
         toastTimer = null;
       }, 3400);
     });
@@ -1231,9 +2066,6 @@
       if (e.key === 'Escape' && toast.classList.contains('is-active')) {
         toast.classList.remove('is-active');
         cvBtn.setAttribute('aria-expanded', 'false');
-        if (statusEl) {
-          statusEl.textContent = '[ SEGERA ]';
-        }
         if (toastTimer) {
           clearTimeout(toastTimer);
           toastTimer = null;
@@ -1253,7 +2085,6 @@
     const GITHUB_USERNAME = 'BachtiarNugrahaAjalah';
     const CACHE_KEY = 'gh_repos_cache_' + GITHUB_USERNAME;
     const CACHE_TTL = 15 * 60 * 1000; // 15 menit
-    const syncLabel = document.getElementById('github-sync-label');
 
     function applyRepoData(repoMap, totalRepos, totalStars) {
       document.querySelectorAll('.project-github-pill[data-repo]').forEach(function (pill) {
@@ -1278,9 +2109,6 @@
         }
       });
 
-      if (syncLabel) {
-        syncLabel.textContent = `GITHUB // PINNED REPOS · 4 REPOSITORI · ${totalStars} BINTANG`;
-      }
     }
 
     function fetchFromGitHub() {
@@ -1322,9 +2150,7 @@
           applyRepoData(repoMap, repos.length, totalStars);
         })
         .catch(function (_) {
-          if (syncLabel) {
-            syncLabel.textContent = 'GITHUB // REPOSITORI TERVERIFIKASI';
-          }
+          // Gagal menghubungi GitHub: angka dari data/projects.json tetap tampil
         });
     }
 
@@ -1345,8 +2171,6 @@
     // Jika cache kosong atau usang, lakukan fetch
     fetchFromGitHub();
   }
-
-  setupGitHubStarsSync();
 
   // ==========================================================================
   // 12. Resume Data Loader: Pengalaman & Pendidikan dari data/resume.json
@@ -1403,18 +2227,8 @@
         eduList.innerHTML = data.pendidikan.map(buildEducationItem).join('');
       }
       // Daftarkan elemen typewriter baru ke observer
-      if (typeof setupTypewriterOnScroll === 'function') {
-        setupTypewriterOnScroll();
-      } else {
-        // Fallback: trigger observer re-scan pada elemen baru
-        document.querySelectorAll('.typewrite-on-scroll').forEach(function (el) {
-          if (!el.dataset.twInit) {
-            if (typeof typewriteObserver !== 'undefined' && typewriteObserver) {
-              typewriteObserver.observe(el);
-            }
-          }
-        });
-      }
+      setupTypewriterOnScroll();
+      updateResumeTimeline();
     }
 
     fetch('data/resume.json')

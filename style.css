@@ -5,6 +5,41 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
+   0. Font lokal, agar halaman tidak menunggu server lain
+   -------------------------------------------------------------------------- */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('assets/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('assets/fonts/space-grotesk-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('assets/fonts/space-grotesk-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* --------------------------------------------------------------------------
    1. Design Tokens & CSS Custom Properties (Monochrome & Neon)
    -------------------------------------------------------------------------- */
 :root {
@@ -12,9 +47,7 @@
 
   /* Dark Theme (Default Monochrome) */
   --bg-page: #09090b;
-  --bg-section-alt: #15151c;
-  --grid-line: rgba(255, 255, 255, 0.045);
-  --radial-glow: rgba(255, 255, 255, 0.04);
+  --bg-section-alt: #121216;
 
   --border-subtle: rgba(255, 255, 255, 0.12);
   --border-hover: rgba(255, 255, 255, 0.4);
@@ -44,8 +77,8 @@
   --radius-md: 8px;
   --radius-full: 9999px;
 
-  --transition-fast: 600ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 1000ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Light Theme Overrides (Monochrome) */
@@ -53,9 +86,7 @@
   color-scheme: light;
 
   --bg-page: #ffffff;
-  --bg-section-alt: #f3f3f6;
-  --grid-line: rgba(0, 0, 0, 0.045);
-  --radial-glow: rgba(0, 0, 0, 0.03);
+  --bg-section-alt: #f4f4f7;
 
   --border-subtle: rgba(0, 0, 0, 0.12);
   --border-hover: rgba(0, 0, 0, 0.4);
@@ -104,13 +135,6 @@ html::-webkit-scrollbar {
 body {
   margin: 0;
   background-color: var(--bg-page);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% 0%, var(--radial-glow), transparent 75%),
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 100% 100%, 32px 32px, 32px 32px;
-  background-repeat: no-repeat, repeat, repeat;
-  background-attachment: scroll, fixed, fixed;
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 1rem;
@@ -125,17 +149,48 @@ body.menu-active {
   overflow: hidden;
 }
 
-/* Ambient Futuristic Canvas Background Animation */
+/* Lantai perspektif, hanya di hero */
 #bg-canvas {
-  position: fixed;
-  top: 0;
+  position: absolute;
+  bottom: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
+  z-index: -1;
+  width: 100%;
   pointer-events: none;
-  z-index: 0;
-  opacity: 0.42;
+  opacity: 0.36;
 }
+
+/* Latar per seksi: kuat di sisi kanan yang kosong, memudar di balik teks */
+.section-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: var(--scene-opacity, 0.2);
+  -webkit-mask-image: linear-gradient(to right, transparent 30%, #000 95%);
+  mask-image: linear-gradient(to right, transparent 30%, #000 95%);
+}
+
+#tentang { --scene-opacity: 0.5; }
+#tech { --scene-opacity: 0.24; }
+#proyek { --scene-opacity: 0.75; }
+
+#proyek .section-scene {
+  -webkit-mask-image: linear-gradient(to right, transparent 32%, #000 60%);
+  mask-image: linear-gradient(to right, transparent 32%, #000 60%);
+}
+
+/* --branch-limit diisi main.js: batas kiri jalur cabang */
+.project-item-title,
+.project-item-details-inner {
+  max-width: var(--branch-limit, none);
+}
+
+#galeri { --scene-opacity: 0.38; }
+#pengalaman-pendidikan { --scene-opacity: 0.24; }
+#kontak { --scene-opacity: 0.6; }
 
 .motion-paused *,
 .motion-paused *::before,
@@ -213,6 +268,7 @@ img {
 
 .main-content {
   width: 100%;
+  overflow-x: clip; /* titik potret boleh keluar bingkai tanpa melebarkan halaman */
   position: relative;
   z-index: 1;
 }
@@ -465,13 +521,17 @@ img {
 }
 
 h1.hero-title {
-  margin: 0 0 0.75rem 0;
-  font-size: clamp(2.8rem, 5.2vw, 4.6rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
+  margin: 0 0 1.25rem 0;
+  font-size: clamp(3rem, 8.2vw, 9rem);
+  font-weight: 700;
+  letter-spacing: -0.055em;
   color: var(--text-primary);
-  line-height: 1.1;
+  line-height: 0.92;
   text-transform: uppercase;
+}
+
+h1.hero-title span {
+  display: block;
 }
 
 .hero-typewriter {
@@ -662,7 +722,6 @@ h1.hero-title {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  overflow: hidden;
   border: 1px solid var(--border-subtle);
   margin-bottom: 1.25rem;
 }
@@ -673,12 +732,23 @@ h1.hero-title {
   object-fit: cover;
   object-position: center 36%;
   filter: grayscale(100%);
-  transition: filter var(--transition-normal), transform var(--transition-normal);
+  transition: opacity 700ms ease, filter var(--transition-normal);
 }
 
 .hud-frame:hover .hud-image-wrapper img {
   filter: grayscale(25%);
-  transform: scale(1.02);
+}
+
+/* Potret partikel: titik menyusun wajah, lalu foto asli mengambil alih */
+.hud-image-wrapper.is-assembling img {
+  opacity: 0;
+}
+
+.portrait-canvas {
+  position: absolute;
+  z-index: 1;
+  max-width: none;
+  pointer-events: none;
 }
 
 /* Lower HUD Info Container: Specs Table & Hover Greeting Panel */
@@ -816,12 +886,6 @@ h1.hero-title {
 /* Alternating Section Background (Subtle Monochrome Tone Shift) */
 .section-alt {
   background-color: var(--bg-section-alt);
-  background-image:
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 32px 32px, 32px 32px;
-  background-repeat: repeat, repeat;
-  background-attachment: fixed, fixed;
 }
 
 /* Sleek Neon Beam Divider between sections */
@@ -866,26 +930,12 @@ h1.hero-title {
   to { transform: scaleX(1); }
 }
 
-.section-label {
-  display: inline-block;
-  margin-bottom: 0.65rem;
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-  transition: color var(--transition-fast);
-}
-
-.section-label:hover {
-  color: var(--text-primary);
-}
-
 .section-heading {
   margin: 0 0 1.75rem 0;
-  font-size: clamp(1.75rem, 3vw, 2.35rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: clamp(2.25rem, 5vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
   color: var(--text-primary);
 }
 
@@ -903,8 +953,103 @@ h1.hero-title {
 .tech-groups-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2.5rem 3.5rem;
-  margin-top: 2rem;
+  gap: 2.5rem 3rem;
+}
+
+/* Peta teknologi ke proyek */
+.tech-map {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: clamp(3rem, 7vw, 8rem);
+  margin-top: 2.5rem;
+}
+
+.tech-projects {
+  align-self: center;
+}
+
+.tech-projects-title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.tech-projects-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tech-project-btn {
+  width: 100%;
+  padding: 1rem 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font: 600 1.1rem/1.35 var(--font-sans);
+  text-align: left;
+  transition: opacity var(--transition-fast), border-color var(--transition-fast);
+}
+
+.tech-projects-hint {
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+button.tech-badge {
+  gap: 0.5rem;
+  line-height: inherit;
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+}
+
+button.tech-badge::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+}
+
+.tech-map.has-focus .tech-badge:not(.is-lit),
+.tech-map.has-focus .tech-project-btn:not(.is-lit) {
+  opacity: 0.32;
+}
+
+.tech-map .tech-badge.is-lit {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg-page);
+}
+
+.tech-project-btn.is-lit {
+  border-bottom-color: var(--accent);
+}
+
+.tech-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.tech-links path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  stroke-dasharray: 1;
+  animation: linkDraw 320ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes linkDraw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }
 
 .tech-group-item {
@@ -921,8 +1066,6 @@ h1.hero-title {
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--text-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .tech-badges-list {
@@ -931,7 +1074,6 @@ h1.hero-title {
   gap: 0.55rem;
 }
 
-/* Hover Transform on Tech Badges */
 .tech-badge {
   display: inline-flex;
   align-items: center;
@@ -943,15 +1085,13 @@ h1.hero-title {
   font-size: 0.84rem;
   font-weight: 500;
   color: var(--text-muted);
-  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast), color var(--transition-fast);
+  transition: opacity var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .tech-badge:hover {
   border-color: var(--accent);
   color: var(--text-primary);
   background: var(--accent-bg);
-  transform: translateY(-3px) scale(1.03);
-  box-shadow: 0 4px 14px var(--neon-glow-soft);
 }
 
 /* --------------------------------------------------------------------------
@@ -960,26 +1100,18 @@ h1.hero-title {
 .project-list {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
   margin-top: 1.5rem;
+  border-top: 1px solid var(--border-subtle);
 }
 
-/* Hover Transform on Project Items */
+/* Baris proyek besar */
 .project-item {
-  display: flex;
-  flex-direction: column;
-  padding: 1.35rem 1.25rem;
-  margin-inline: -1.25rem;
-  border-radius: var(--radius-sm);
   border-bottom: 1px solid var(--border-subtle);
-  border-left: 2px solid transparent;
-  transition: transform var(--transition-normal), background-color var(--transition-normal), border-color var(--transition-normal);
+  transition: border-color var(--transition-normal);
 }
 
-.project-item:hover {
-  transform: translateX(8px);
-  background: var(--accent-bg);
-  border-left-color: var(--accent);
+.project-item:hover,
+.project-item.is-expanded {
   border-bottom-color: var(--border-hover);
 }
 
@@ -987,9 +1119,7 @@ h1.hero-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  cursor: pointer;
+  gap: 1.5rem;
 }
 
 /* Project Sync Status Telemetry Bar */
@@ -1045,19 +1175,11 @@ h1.hero-title {
   color: var(--text-muted);
 }
 
-.project-title-meta {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  flex: 1;
-}
-
 .project-badges-group {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-shrink: 0;
+  gap: 1rem;
 }
 
 .project-github-pill {
@@ -1126,20 +1248,33 @@ h1.hero-title {
 }
 
 .project-item-title {
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  display: inline-flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2.6rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.project-toggle {
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-}
-
-.project-item-title a {
-  color: var(--text-primary);
-}
-
-.project-item-title a:hover {
+  gap: 1rem;
+  width: 100%;
+  padding: clamp(1.25rem, 2.6vw, 2.1rem) 0;
+  background: none;
+  border: 0;
   color: var(--text-muted);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  transition: color var(--transition-fast);
+}
+
+.project-toggle:hover,
+.project-item.is-expanded .project-toggle {
+  color: var(--text-primary);
 }
 
 .project-badge-tag {
@@ -1150,29 +1285,10 @@ h1.hero-title {
   text-transform: uppercase;
 }
 
-.project-detail-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: color var(--transition-fast), transform var(--transition-fast);
-}
-
-.project-detail-toggle:hover,
-.project-item:hover .project-detail-toggle {
-  color: var(--text-primary);
-}
-
 .toggle-icon {
-  width: 20px;
-  height: 20px;
+  flex-shrink: 0;
+  width: 0.8em;
+  height: 0.8em;
   transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), stroke var(--transition-fast);
 }
 
@@ -1186,19 +1302,17 @@ h1.hero-title {
   display: grid;
   grid-template-rows: 0fr;
   transition:
-    grid-template-rows 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 240ms ease,
-    margin-top 240ms ease;
+    grid-template-rows 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms ease,
+    visibility 420ms;
   opacity: 0;
   visibility: hidden;
-  margin-top: 0;
 }
 
 .project-item.is-expanded .project-item-details {
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: visible;
-  margin-top: 0.65rem;
 }
 
 .project-item-details-inner {
@@ -1210,10 +1324,10 @@ h1.hero-title {
 
 .project-item-desc {
   margin: 0;
-  font-size: 0.98rem;
+  font-size: 1.05rem;
   color: var(--text-muted);
   line-height: 1.75;
-  max-width: 95ch;
+  max-width: 72ch;
 }
 
 .project-item-meta {
@@ -1222,6 +1336,10 @@ h1.hero-title {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.25rem;
+}
+
+.project-item-actions {
+  padding: 0.75rem 0 2.25rem;
 }
 
 .meta-pill {
@@ -1262,33 +1380,55 @@ h1.hero-title {
 }
 
 .resume-list {
+  --fill: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 2.75rem;
+  padding-left: 2.25rem;
 }
 
-/* Hover Transform on Resume Items */
+/* Rel garis waktu; bagian terang mengikuti posisi scroll */
+.resume-list::before,
+.resume-list::after {
+  content: "";
+  position: absolute;
+  top: 0.6rem;
+  bottom: 0;
+  left: 5px;
+  width: 1px;
+  background: var(--border-subtle);
+}
+
+.resume-list::after {
+  background: var(--accent);
+  transform: scaleY(var(--fill));
+  transform-origin: top;
+}
+
 .resume-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  padding: 1.25rem 1rem;
-  margin-inline: -1rem;
-  border-radius: var(--radius-sm);
-  border-bottom: 1px solid var(--border-subtle);
-  border-left: 2px solid transparent;
-  transition: transform var(--transition-normal), background-color var(--transition-normal), border-color var(--transition-normal);
 }
 
-.resume-item:hover {
-  transform: translateX(8px);
-  background: var(--accent-bg);
-  border-left-color: var(--accent);
-  border-bottom-color: var(--border-hover);
+.resume-item::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0.55rem;
+  left: -2.25rem;
+  width: 11px;
+  height: 11px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-hover);
+  transition: background-color var(--transition-normal), border-color var(--transition-normal);
 }
 
-.resume-item:last-child {
-  border-bottom: none;
+.resume-item.is-reached::before {
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .resume-header {
@@ -1373,7 +1513,6 @@ h1.hero-title {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 1.5rem;
-  padding-right: clamp(8.5rem, 15vw, 12rem);
 }
 
 .footer-brand-wrap {
@@ -1651,102 +1790,39 @@ h1.hero-title {
 }
 
 /* --------------------------------------------------------------------------
-   12. Floating HUD CV Download Button & Toast (Monochrome CAD Style)
+   12. Tombol CV di Header & Toast
    -------------------------------------------------------------------------- */
 .floating-cv-container {
-  position: fixed;
-  bottom: clamp(1.25rem, 2.5vw, 2rem);
-  right: clamp(1rem, 2.5vw, 2.5rem);
-  z-index: 85;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  pointer-events: none;
+  position: relative;
 }
 
 .floating-cv-btn {
-  pointer-events: auto;
-  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.6rem 1rem;
+  gap: 0.6rem;
   min-height: 44px;
-  background: var(--bg-page);
+  padding: 0 0.9rem;
+  background: transparent;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.82rem;
-  cursor: pointer;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  user-select: none;
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast),
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .floating-cv-btn:hover {
   border-color: var(--border-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 24px rgba(255, 255, 255, 0.08);
-}
-
-[data-theme="light"] .floating-cv-btn {
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
-}
-
-[data-theme="light"] .floating-cv-btn:hover {
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
-}
-
-.cv-btn-corner {
-  position: absolute;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  line-height: 1;
-  color: var(--text-dim);
-  pointer-events: none;
-  transition: color var(--transition-fast);
-}
-
-.cv-corner-tl {
-  top: -4px;
-  left: -4px;
-}
-
-.cv-corner-br {
-  bottom: -4px;
-  right: -4px;
-}
-
-.floating-cv-btn:hover .cv-btn-corner {
-  color: var(--accent);
+  background: var(--accent-bg);
 }
 
 .cv-btn-icon-wrapper {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  color: var(--accent);
 }
 
 .cv-btn-svg {
   width: 17px;
   height: 17px;
-  stroke: currentColor;
-  transition: transform var(--transition-fast);
-}
-
-.floating-cv-btn:hover .cv-btn-svg {
-  transform: translateY(1.5px);
 }
 
 .cv-btn-content {
@@ -1757,26 +1833,19 @@ h1.hero-title {
 
 .cv-btn-title {
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--text-primary);
 }
 
 .cv-btn-status {
+  white-space: nowrap;
   font-size: 0.72rem;
   color: var(--text-muted);
-  letter-spacing: 0.04em;
-  transition: color var(--transition-fast);
-}
-
-.floating-cv-btn:hover .cv-btn-status {
-  color: var(--accent);
 }
 
 /* Toast HUD Feedback */
 .floating-cv-toast {
   pointer-events: auto;
   position: absolute;
-  bottom: calc(100% + 0.65rem);
+  top: calc(100% + 0.65rem);
   right: 0;
   width: max-content;
   max-width: clamp(260px, 80vw, 320px);
@@ -1791,7 +1860,7 @@ h1.hero-title {
   color: var(--text-primary);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(6px);
+  transform: translateY(-6px);
   transition:
     opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -2178,7 +2247,29 @@ h1.hero-title {
 /* --------------------------------------------------------------------------
    13. Responsive Media Queries
    -------------------------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .cv-btn-status {
+    display: none;
+  }
+}
+
 @media (max-width: 980px) {
+  .cv-btn-content {
+    display: none;
+  }
+
+  .header-inner {
+    gap: 0.75rem;
+  }
+
+  .nav-list {
+    gap: 0;
+  }
+
+  .nav-link {
+    padding-inline: 0.55rem;
+  }
+
   .hud-scroll-telemetry {
     display: none !important;
   }
@@ -2192,9 +2283,17 @@ h1.hero-title {
     max-width: 420px;
   }
 
-  .tech-groups-grid {
+  .tech-map {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
+    gap: 2.5rem;
+  }
+
+  .tech-projects {
+    align-self: auto;
+  }
+
+  .tech-links {
+    display: none;
   }
 
   .dual-stream-grid {
@@ -2204,6 +2303,11 @@ h1.hero-title {
 }
 
 @media (max-width: 768px) {
+  /* Di HP teks selebar layar, jadi latar lebih redup */
+  .section-scene {
+    opacity: calc(var(--scene-opacity, 0.2) * 0.55);
+  }
+
   .page-container {
     padding-inline: 1rem;
   }
@@ -2217,7 +2321,8 @@ h1.hero-title {
     top: 64px;
     left: 0;
     right: 0;
-    bottom: 0;
+    height: calc(100vh - 64px);
+    height: calc(100dvh - 64px);
     background: var(--bg-page);
     padding: 1.5rem 1.25rem;
     display: none;
@@ -2244,7 +2349,7 @@ h1.hero-title {
   }
 
   h1.hero-title {
-    font-size: 2.4rem;
+    font-size: clamp(2.8rem, 16vw, 6rem);
   }
 
   .hero-contact-bar {
@@ -2261,24 +2366,36 @@ h1.hero-title {
     align-items: stretch;
   }
 
-  .project-item,
-  .resume-item {
-    margin-inline: 0;
-    padding-inline: 0.75rem;
+  .tech-groups-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
   }
 
   .project-item-header {
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
   }
 
-  .project-title-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
+  .project-toggle {
+    justify-content: space-between;
+    padding-bottom: 0.65rem;
+  }
+
+  .project-badges-group {
+    padding-bottom: 1.25rem;
+  }
+
+  .cv-btn-content {
+    display: none;
+  }
+
+  .header-inner {
+    gap: 0.75rem;
   }
 
   .site-footer {
-    padding-bottom: 6.5rem;
+    padding-bottom: 2.5rem;
   }
 
   .footer-inner {
@@ -2307,6 +2424,16 @@ h1.hero-title {
   }
 }
 
+@media (max-width: 360px) {
+  .brand-dot {
+    display: none;
+  }
+
+  .header-controls {
+    gap: 0.35rem;
+  }
+}
+
 /* Reduced Motion (R-39) */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -2324,10 +2451,6 @@ h1.hero-title {
   .neon-divider::after,
   .site-header::after {
     animation: none;
-    display: none;
-  }
-
-  #bg-canvas {
     display: none;
   }
 
